@@ -116,7 +116,8 @@ def _print_header(name: str, properties: list, second_order: bool, coupled: bool
     if not second_order:
         core.print_out(
             "   The second-order properties are computed for SAPT0 only: with Kohn-Sham monomers, their\n"
-            "   expressions are not yet the field derivatives of the induction and dispersion energies.\n\n")
+            "   expressions are not yet the field derivatives of the induction and dispersion energies.\n"
+            "   Without them there are no dimer values: SAPT(DFT) <PROPERTY> and CURRENT DIPOLE are not set.\n\n")
 
 
 def _check_memory(wfn_A: core.Wavefunction, wfn_B: core.Wavefunction, df_basis: core.BasisSet):
@@ -174,6 +175,10 @@ def run_sapt_property(name, **kwargs):
     COUPLED_INDUCTION is false, S^2 and, with DO_IND_EXCH_SINF, S^inf; uncoupled
     dispersion and S^2 exchange-dispersion; and the totals IND, DISP and TOTAL, as the
     SAPT energy classes. The SAPT interaction energy is computed too.
+
+    For SAPT0, the dimer values, the monomers plus TOTAL, are set as ``SAPT0 <PROPERTY>``,
+    as other methods set ``<METHOD> <PROPERTY>``, and the dipole as CURRENT DIPOLE.
+    SAPT(DFT), with the first-order terms only, has no dimer values.
     """
 
     name = name.lower()
@@ -312,19 +317,28 @@ def run_sapt_property(name, **kwargs):
     # monomer values with their nuclear parts
     charges_A = np.array([monomerA.Z(atom) for atom in range(monomerA.natom())])
     charges_B = np.array([monomerB.Z(atom) for atom in range(monomerB.natom())])
-    rows = [
-        ("MONOMER A", terms["x0_A"] + np.array([c.nuclear(charges_A) for c in components])),
-        ("MONOMER B", terms["x0_B"] + np.array([c.nuclear(charges_B) for c in components])),
-    ]
+    monomer_A = terms["x0_A"] + np.array([c.nuclear(charges_A) for c in components])
+    monomer_B = terms["x0_B"] + np.array([c.nuclear(charges_B) for c in components])
+    rows = [("MONOMER A", monomer_A), ("MONOMER B", monomer_B)]
     for key, label, has_parts in _term_labels(name, second_order, coupled, sinf):
         rows.append((label, terms[key]))
         if has_parts:
             rows.append((f"{label} - A", terms[f"{key}_A"]))
             rows.append((f"{label} - B", terms[f"{key}_B"]))
 
+    # The dimer values of SAPT0: the monomers plus TOTAL, the field derivative of
+    # E_A + E_B + E_int. SAPT(DFT) has the first-order terms only, so no dimer values.
+    dimer_values = monomer_A + monomer_B + terms["x_induced_S2"] if second_order else None
+    printed_rows = rows if dimer_values is None else rows + [(f"{name.upper()} DIMER", dimer_values)]
+
+    # CURRENT DIPOLE is the dimer dipole, if there is one. Drop the one that the monomer
+    # (and GRAC shift) SCFs leave, which is that of their last monomer.
+    if core.has_variable("CURRENT DIPOLE"):
+        core.del_variable("CURRENT DIPOLE")
+
     core.print_out("\n  ==> Interaction-Induced Properties <==\n")
     for quantity in quantities:
-        _print_property(quantity, rows)
+        _print_property(quantity, printed_rows)
 
         for row_name, values in rows:
             # e.g. "SAPT POL10,R DIPOLE" and "SAPT POL10,R DIPOLE - A"
@@ -336,6 +350,14 @@ def run_sapt_property(name, **kwargs):
             value = quantity.assemble(values[quantity.components])
             core.set_variable(key, value)
             dimer_wfn.set_variable(key, value)
+
+        # e.g. "SAPT0 DIPOLE", as other methods set "<METHOD> DIPOLE", which QCSchema reads
+        if dimer_values is not None:
+            value = quantity.assemble(dimer_values[quantity.components])
+            keys = [f"{name.upper()} {quantity.name}"] + (["CURRENT DIPOLE"] if quantity.name == "DIPOLE" else [])
+            for key in keys:
+                core.set_variable(key, value)
+                dimer_wfn.set_variable(key, value)
 
     core.print_out(f"\n   ...properties finished in {time.time() - tstart:.2f} seconds.\n")
     core.timer_off("SAPT properties: Properties")

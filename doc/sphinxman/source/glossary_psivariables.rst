@@ -1826,6 +1826,15 @@ PSI Variables by Alpha
    dispersion components and of :psivar:`SAPT POL10,R prop` and
    :psivar:`SAPT EXCH10 prop`. See :ref:`sec:saptprop`.
 
+.. psivar:: SAPT0 prop
+
+   The SAPT0 value of the one-electron property *prop* [a.u.] of the dimer
+   (see :psivar:`SAPT MONOMER A prop`): the sum of
+   :psivar:`SAPT MONOMER A prop`, :psivar:`SAPT MONOMER B prop` and
+   :psivar:`SAPT TOTAL prop`. The dipole is also set as
+   :psivar:`CURRENT DIPOLE`. SAPT(DFT) property computations, with the
+   first-order terms only, set neither. See :ref:`sec:saptprop`.
+
 
 .. psivar:: SCF ITERATIONS
    ADC ITERATIONS

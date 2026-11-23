@@ -1202,12 +1202,23 @@ monomer densities by each other. The dispersion terms are uncoupled, as in
 SAPT0 energies. The exchange-dispersion term without the :math:`S^2`
 approximation is not available.
 
+The SAPT0 value of each property of the dimer, the properties of the monomers
+plus ``TOTAL``, is set as ``SAPT0 <PROPERTY>``, e.g., ``SAPT0 DIPOLE``, as
+other methods set ``<METHOD> <PROPERTY>``, and the dipole also as
+``CURRENT DIPOLE``. It is the field derivative of the SCF energies of the
+monomers plus the SAPT0 interaction energy without
+:math:`\delta_{HF}^{(2)}`. These are the ``dipole`` and ``quadrupole`` that a
+QCSchema ``properties`` computation returns.
+
 For SAPT(DFT), only the monomer properties and the first-order terms are
 computed, named without the intramonomer order: ``POL1,R``, ``EXCH1(S^2)`` and
 ``EXCH1``. The second-order expressions of [Tyrcha:2026:arXiv]_ take the change
 of the monomer Fock operators in the field with the Hartree--Fock kernel. For
 Kohn--Sham monomers, that misses the derivatives of the induction and
-dispersion energies, by about 1% for PBE0 against finite differences.
+dispersion energies, by about 1% for PBE0 against finite differences. Without
+the second-order terms there are no dimer values: ``SAPT(DFT) <PROPERTY>`` and
+``CURRENT DIPOLE`` are not set, and a QCSchema ``properties`` computation of
+``sapt(dft)`` that requests ``dipole`` or ``quadrupole`` stops with an error.
 
 SAPT properties need closed-shell monomers, RHF for SAPT0 and RKS for
 SAPT(DFT), and all electrons: |globals__freeze_core| must be false. The

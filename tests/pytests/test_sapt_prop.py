@@ -9,6 +9,8 @@ whose terms of each operator component were assembled into these QCVariables; th
 agrees with it to 1e-10 a.u. on the same Psi4.
 """
 
+import pprint
+
 import numpy as np
 import pytest
 
@@ -487,6 +489,23 @@ def _second_order(wfn, prefixes=("SAPT IND", "SAPT EXCH-IND", "SAPT DISP", "SAPT
     return [key for key in wfn.variables() if key.startswith(prefixes) and not key.endswith("ENERGY")]
 
 
+def _dimer(refs, name):
+    """The SAPT0 dimer value of the property `name` from the reference terms: the monomers
+    plus TOTAL."""
+
+    return sum(np.asarray(refs[f"SAPT {row} {name}"]) for row in ("MONOMER A", "MONOMER B", "TOTAL"))
+
+
+def _properties_atomic_input(method, properties, molecule):
+    """A QCSchema (v2) input of properties(`method`) with the current options."""
+
+    return psi4.driver.p4util.state_to_atomicinput(driver="properties",
+                                                   method=method,
+                                                   molecule=molecule,
+                                                   dtype=2,
+                                                   function_kwargs={"properties": properties})
+
+
 def _check_variables(refs, wfn):
     """Every reference variable on the wavefunction and in the globals, and the parts of
     monomers A and B adding up to their terms."""
@@ -516,6 +535,17 @@ def test_sapt0_properties_he_h2():
     _check_variables(REF_HE_H2_SAPT0, wfn)
     # the S^inf exchange-induction terms only with DO_IND_EXCH_SINF
     assert not [key for key in _second_order(wfn) if "(S^INF)" in key]
+
+    # the dimer values, as "<METHOD> <PROPERTY>" of other methods, and the dipole as
+    # CURRENT DIPOLE rather than the dipole of the last monomer SCF
+    for name in ("DIPOLE", "QUADRUPOLE", "OCTUPOLE", "ESP AT CENTER 1", "ESP AT CENTER 2", "ESP AT CENTER 3",
+                 "MULLIKEN CHARGES", "LOWDIN CHARGES"):
+        dimer_value = _dimer(REF_HE_H2_SAPT0, name)
+        assert compare_values(dimer_value, wfn.variable(f"SAPT0 {name}"), 8, f"SAPT0 {name}")
+        assert compare_values(dimer_value, psi4.variable(f"SAPT0 {name}"), 8, f"SAPT0 {name} (global)")
+    assert compare_values(_dimer(REF_HE_H2_SAPT0, "DIPOLE"), wfn.variable("CURRENT DIPOLE"), 8, "CURRENT DIPOLE")
+    assert compare_values(_dimer(REF_HE_H2_SAPT0, "DIPOLE"), psi4.variable("CURRENT DIPOLE"), 8,
+                          "CURRENT DIPOLE (global)")
 
     # the monomer values are those of OEProp on the monomers in the dimer-centered basis
     for label, (real, ghost) in (("A", (1, 2)), ("B", (2, 1))):
@@ -573,6 +603,8 @@ def test_sapt0_properties_uncoupled_he_h2():
     total = np.asarray(refs["SAPT POL10,R DIPOLE"]) + refs["SAPT EXCH10 DIPOLE"] + ind + refs["SAPT DISP DIPOLE"]
     assert compare_values(ind, wfn.variable("SAPT IND DIPOLE"), 8, "IND of the uncoupled amplitudes")
     assert compare_values(total, wfn.variable("SAPT TOTAL DIPOLE"), 8, "TOTAL of the uncoupled amplitudes")
+    dimer_value = np.add(refs["SAPT MONOMER A DIPOLE"], refs["SAPT MONOMER B DIPOLE"]) + total
+    assert compare_values(dimer_value, wfn.variable("SAPT0 DIPOLE"), 8, "SAPT0 DIPOLE of the uncoupled amplitudes")
 
 
 @pytest.mark.saptdft
@@ -596,6 +628,13 @@ def test_saptdft_properties_water():
     assert "SAPT POL10,R DIPOLE" not in wfn.variables()
     assert not _second_order(wfn)
 
+    # without the second-order terms, no dimer values, and no CURRENT DIPOLE left from a monomer SCF
+    for name in ("DIPOLE", "QUADRUPOLE"):
+        assert f"SAPT(DFT) {name}" not in wfn.variables()
+        assert not psi4.core.has_variable(f"SAPT(DFT) {name}")
+    assert "CURRENT DIPOLE" not in wfn.variables()
+    assert not psi4.core.has_variable("CURRENT DIPOLE")
+
     # the energy is that of SAPT(DFT) without the delta HF correction
     assert compare_values(REF_WATER_SAPTDFT_ENERGY, energy, 8, "CURRENT ENERGY")
     psi4.set_options({"sapt_dft_do_dhf": False})
@@ -617,3 +656,32 @@ def test_sapt_properties_rejected(prop, message):
 
     with pytest.raises(psi4.ValidationError, match=message):
         psi4.properties("sapt0", properties=["dipole", prop])
+
+
+@pytest.mark.quick
+def test_sapt0_properties_qcschema_he_h2():
+    """Through QCSchema, the dipole and the quadrupole are the SAPT0 dimer values."""
+
+    dimer = psi4.geometry(HE_H2)
+    psi4.set_options({"basis": "aug-cc-pvdz", "scf_type": "direct", **CONVERGENCE})
+
+    atres = psi4.schema_wrapper.run_qcschema(_properties_atomic_input("sapt0", ["dipole", "quadrupole"], dimer))
+    assert atres.success, pprint.pformat(atres.model_dump(), width=200)
+
+    for name in ("DIPOLE", "QUADRUPOLE"):
+        assert compare_values(_dimer(REF_HE_H2_SAPT0, name), np.asarray(atres.return_result[name.lower()]), 8,
+                              f"QCSchema {name.lower()}")
+
+
+@pytest.mark.quick
+def test_saptdft_properties_qcschema_he_h2():
+    """SAPT(DFT) has no dimer values, so through QCSchema a request for the dipole stops
+    with an error that says so, rather than a KeyError."""
+
+    dimer = psi4.geometry(HE_H2)
+    psi4.set_options({"basis": "cc-pvdz", "sapt_dft_grac_shift_a": 0.1, "sapt_dft_grac_shift_b": 0.1})
+
+    atres = psi4.schema_wrapper.run_qcschema(_properties_atomic_input("sapt(dft)", ["dipole"], dimer))
+    assert not atres.success
+    assert atres.error.error_type == "ValidationError"
+    assert "sets no SAPT(DFT) DIPOLE QCVariable" in atres.error.error_message

@@ -60,6 +60,7 @@ from psi4.header import print_header
 from psi4.metadata import __version__
 
 from . import driver, p4util
+from .p4util.exceptions import ValidationError
 
 pp = pprint.PrettyPrinter(width=120, compact=True, indent=1)
 
@@ -751,10 +752,14 @@ def run_json_qcschema(json_data, clean, json_serialization, keep_wfn=False):
         mtd = spec_data["model"]["method"].upper()
 
         # Dipole/quadrupole still special case
-        if "dipole" in kwargs["properties"]:
-            ret["dipole"] = _serial_translation(psi_props[mtd + " DIPOLE"], json=json_serialization)
-        if "quadrupole" in kwargs["properties"]:
-            ret["quadrupole"] = _serial_translation(psi_props[mtd + " QUADRUPOLE"], json=json_serialization)
+        for prop in ["dipole", "quadrupole"]:
+            if prop in kwargs["properties"]:
+                qcvar = f"{mtd} {prop.upper()}"
+                if qcvar not in psi_props:
+                    # e.g., SAPT(DFT), whose property terms have no dimer value
+                    raise ValidationError(f"Properties: method '{method}' sets no {qcvar} QCVariable, so it has no "
+                                          f"{prop} to return. Leave '{prop}' out of the requested properties.")
+                ret[prop] = _serial_translation(psi_props[qcvar], json=json_serialization)
         ret.update(_convert_variables(wfn.variables(), context="properties", json=json_serialization))
 
         result_data["return_result"] = ret
