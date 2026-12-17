@@ -249,7 +249,7 @@ double SAPT2p3::exch_ind_disp30_21(double **sAR) {
                 &(B_p_AB[a * noccB_][0]), ndf_ + 3);
     }
 
-    for (int b = 0; b < aoccB_; b++) {
+    for (int b = 0; b < noccB_; b++) {
         C_DGEMM('N', 'N', aoccA_, ndf_ + 3, nvirB_, 1.0, &(tRB_AS[0][0]), nvirB_, &(B_p_BS[b * nvirB_][0]), ndf_ + 3,
                 0.0, &(C_p_AB[b][0]), noccB_ * (ndf_ + 3));
     }

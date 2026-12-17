@@ -47,3 +47,6 @@ ref_dict = { #TEST
 
 for key, ref in ref_dict.items():  #TEST
     compare_values(ref, psi4.variable(key), 6, key)  #TEST
+
+# With frozen core, this term needs tighter digits to see whether the sums over all occupied orbitals are complete  #TEST
+compare_values(0.00077182815, psi4.variable("SAPT EXCH-IND-DISP30 ENERGY"), 8, "SAPT EXCH-IND-DISP30 ENERGY")  #TEST
