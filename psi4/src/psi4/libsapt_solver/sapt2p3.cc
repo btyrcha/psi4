@@ -30,6 +30,7 @@
 #include "psi4/physconst.h"
 #include "psi4/libpsi4util/process.h"
 #include "psi4/libqt/qt.h"
+#include <algorithm>
 #include <cmath>
 
 namespace psi {
@@ -47,6 +48,7 @@ SAPT2p3::SAPT2p3(SharedWavefunction Dimer, SharedWavefunction MonomerA, SharedWa
       e_exch_ind30r_sinf_(0.0),
       e_ind_disp30_(0.0),
       e_exch_ind_disp30_(0.0),
+      e_exch_ind_disp30_sinf_(0.0),
       e_disp30_(0.0),
       e_exch_disp30_(0.0),
       e_sapt2pp3_(0.0),
@@ -55,6 +57,7 @@ SAPT2p3::SAPT2p3(SharedWavefunction Dimer, SharedWavefunction MonomerA, SharedWa
       e_sapt2p3_ccd_(0.0) {
     third_order_ = options_.get_bool("DO_THIRD_ORDER");
     third_order_sinf_ = options_.get_bool("DO_IND30_EXCH_SINF");
+    ind_disp30_sinf_ = third_order_ && options_.get_bool("DO_IND_DISP30_EXCH_SINF");
 }
 
 SAPT2p3::~SAPT2p3() {}
@@ -157,6 +160,11 @@ double SAPT2p3::compute_energy() {
         sinf_e30ind();
         timer_off("Exch-Ind30 (Sinf)  ");
     }
+    if (ind_disp30_sinf_) {
+        timer_on("ExchIndDisp30 (Sinf)");
+        sinf_e30inddisp();
+        timer_off("ExchIndDisp30 (Sinf)");
+    }
 
     print_results();
 
@@ -207,12 +215,15 @@ void SAPT2p3::print_header() {
         double ccd_memory = 8.0 * (ovov * 5L) / 1000000.0;
         memory = (memory > ccd_memory ? memory : ccd_memory);
     }
+    long int sinf_doubles = ind_disp30_sinf_ ? sinf_e30inddisp_memory() : 0L;
+    memory = std::max(memory, 8.0 * sinf_doubles / 1000000.0);
 
     if (print_) {
         outfile->Printf("    Estimated memory usage: %.1lf MB\n\n", memory);
     }
     if (options_.get_bool("SAPT_MEM_CHECK"))
-        if (mem < vvnri + ovov * 3L) throw PsiException("Not enough memory", __FILE__, __LINE__);
+        if (mem < std::max(vvnri + ovov * 3L, sinf_doubles))
+            throw PsiException("Not enough memory", __FILE__, __LINE__);
 
     outfile->Printf("    Natural Orbital Cutoff: %11.3E\n", occ_cutoff_);
     outfile->Printf("    Disp(T3) Truncation:    %11s\n", (nat_orbs_t3_ ? "Yes" : "No"));
@@ -502,10 +513,15 @@ void SAPT2p3::print_results() {
             outfile->Printf("      Ind-Disp30              %16.8lf [mEh] %16.8lf [kcal/mol] %16.8lf [kJ/mol]\n",
                             e_ind_disp30_ * 1000.0, e_ind_disp30_ * pc_hartree2kcalmol,
                             e_ind_disp30_ * pc_hartree2kJmol);
-            outfile->Printf("      Exch-Ind-Disp30 %3s     %16.8lf [mEh] %16.8lf [kcal/mol] %16.8lf [kJ/mol]\n",
+            outfile->Printf("      Exch-Ind-Disp30 %3s(S^2)%16.8lf [mEh] %16.8lf [kcal/mol] %16.8lf [kJ/mol]\n",
                             scaled.c_str(), *scal_it * e_exch_ind_disp30_ * 1000.0,
                             *scal_it * e_exch_ind_disp30_ * pc_hartree2kcalmol,
                             *scal_it * e_exch_ind_disp30_ * pc_hartree2kJmol);
+            // Never scaled: the scaling factor estimates what S^2 leaves out, and this term is complete
+            if (e_exch_ind_disp30_sinf_ != 0.0)
+                outfile->Printf("      Exch-Ind-Disp30 (S^inf) %16.8lf [mEh] %16.8lf [kcal/mol] %16.8lf [kJ/mol]\n",
+                                e_exch_ind_disp30_sinf_ * 1000.0, e_exch_ind_disp30_sinf_ * pc_hartree2kcalmol,
+                                e_exch_ind_disp30_sinf_ * pc_hartree2kJmol);
         }
 
         outfile->Printf("\n  Total HF                    %16.8lf [mEh] %16.8lf [kcal/mol] %16.8lf [kJ/mol]\n",

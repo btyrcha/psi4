@@ -1622,6 +1622,10 @@ PSI Variables by Alpha
 
    A dispersion-classified SAPT term energy [E_h] implemented for SAPT2+3.
 
+.. psivar:: SAPT EXCH-IND-DISP30(S^INF) ENERGY
+
+   A dispersion-classified SAPT term energy [E_h] implemented for SAPT2+3. See :ref:`sec:saptinf`.
+
 .. psivar:: SAPT ALPHA
 
    SAPT exchange-scaling alpha.

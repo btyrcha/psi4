@@ -970,9 +970,9 @@ Higher-Order Exchange Terms without Single-Exchange Approximation
 
 Recently, several SAPT higher-order exchange terms have been derived without
 the :math:`S^{2}` approximation: :math:`E_{exch-ind}^{(20)}` [Schaffer:2012:1235]_, 
-:math:`E_{exch-disp}^{(20)}` [Schaffer:2013:2570]_, and :math:`E_{exch-ind}^{(30)}` 
-[Waldrop:2021:024103]_. The second-order terms can be computed with the following
-settings::
+:math:`E_{exch-disp}^{(20)}` [Schaffer:2013:2570]_, :math:`E_{exch-ind}^{(30)}`
+[Waldrop:2021:024103]_, and :math:`E_{exch-ind-disp}^{(30)}` [Tyrcha:2026:144107]_.
+The second-order terms can be computed with the following settings::
 
     set SAPT_DFT_FUNCTIONAL HF
     set DO_IND_EXCH_SINF true        # calculate Exch-Ind20 (S^inf) 
@@ -993,12 +993,29 @@ exchange-induction corrections are also calculated, exactly for
 :math:`E_{exch-ind,resp}^{(20)}` and by scaling the uncoupled term for
 :math:`E_{exch-ind,resp}^{(30)}`.
 
+The third-order exchange-induction-dispersion term :math:`E_{exch-ind-disp}^{(30)}` is
+also available without the :math:`S^{2}` approximation [Tyrcha:2026:144107]_::
+
+    set DO_IND_DISP30_EXCH_SINF true   # calculate Exch-Ind-Disp30 (S^inf)
+    energy('sapt2+3')
+
+It is evaluated in the molecular orbital basis from the density-fitted integrals and
+amplitudes of the SAPT2+3 calculation, as the sum of the nonapproximated
+exchange-dispersion kernel contracted with the second-order induction-dispersion
+amplitudes, and the derivative of this kernel along the first-order induction amplitudes
+contracted with the first-order dispersion amplitudes. The value is printed and saved as
+:psivar:`SAPT EXCH-IND-DISP30(S^INF) ENERGY`, but the SAPT totals still
+include the :math:`S^{2}` one. Its printed value is never multiplied by the exchange
+scaling factor (no ``sc.`` label): that factor estimates what the :math:`S^{2}`
+approximation leaves out, and this term has no such approximation.
+
 S^inf Keywords
 ~~~~~~~~~~~~~~
 
 .. include:: autodir_options_c/sapt__do_ind_exch_sinf.rst
 .. include:: autodir_options_c/sapt__do_disp_exch_sinf.rst
 .. include:: autodir_options_c/sapt__do_ind30_exch_sinf.rst
+.. include:: autodir_options_c/sapt__do_ind_disp30_exch_sinf.rst
 
 .. _`sec:saptd`:
 

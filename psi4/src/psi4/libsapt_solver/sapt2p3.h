@@ -41,6 +41,7 @@ class SAPT2p3 : public SAPT2p {
 
     bool third_order_;
     bool third_order_sinf_;
+    bool ind_disp30_sinf_;
 
    protected:
     double e_elst13_;
@@ -52,6 +53,7 @@ class SAPT2p3 : public SAPT2p {
     double e_exch_ind30r_sinf_;
     double e_ind_disp30_;
     double e_exch_ind_disp30_;
+    double e_exch_ind_disp30_sinf_;
     double e_disp30_;
     double e_exch_disp30_;
     double e_sapt2pp3_;
@@ -90,6 +92,8 @@ class SAPT2p3 : public SAPT2p {
     double exch_ind_disp30_21(double **);
     double exch_ind_disp30_12(double **);
 
+    size_t sinf_e30inddisp_memory() const;
+
     double exch_disp30_20();
     double exch_disp30_02();
     double exch_disp30_22();
@@ -113,6 +117,7 @@ class SAPT2p3 : public SAPT2p {
     void sinf_e30ind();
     void ind_disp30();
     void exch_ind_disp30();
+    void sinf_e30inddisp();
     void disp30();
     void exch_disp30();
 };

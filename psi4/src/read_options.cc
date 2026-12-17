@@ -1094,6 +1094,9 @@ int read_options(const std::string &name, Options &options, bool suppress_printi
         /*- For SAPT2+3, compute the non-approximated third-order exchange-induction term. !expert -*/
         options.add_bool("DO_IND30_EXCH_SINF", false);
 
+        /*- For SAPT2+3, compute the non-approximated third-order exchange-induction-dispersion term. !expert -*/
+        options.add_bool("DO_IND_DISP30_EXCH_SINF", false);
+
         /*- Do use asynchronous disk I/O in the solution of the CPHF equations?
         Use may speed up the computation slightly at the cost of spawning an
         additional thread. -*/

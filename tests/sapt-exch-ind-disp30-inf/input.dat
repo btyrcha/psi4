@@ -1,0 +1,43 @@
+#! SAPT2+3 with S^inf exch-ind-disp30, for H2O-HF at a short distance, with and without frozen core.
+
+molecule h2o_hf {
+0 1
+O   -0.702196   -0.056060    0.009942
+H   -1.022193    0.846776   -0.011489
+H    0.257521    0.042122    0.005219
+--
+0 1
+F    1.750000    0.050000    0.020000
+H    2.600000    0.350000    0.300000
+
+    units angstrom
+    no_reorient
+    no_com
+    symmetry c1
+}
+
+# The reference values come from an independent Python implementation of the second-quantized S^inf formulas,  #TEST
+# which uses one auxiliary basis for all the SAPT integrals.                                                  #TEST
+set {
+    reference               rhf
+    basis                   6-31g*
+    scf_type                direct
+    df_basis_scf            cc-pvdz-jkfit
+    df_basis_sapt           cc-pvdz-jkfit
+    df_basis_elst           cc-pvdz-jkfit
+    e_convergence           1e-10
+    d_convergence           1e-10
+    do_ind_disp30_exch_sinf true
+}
+
+energy('sapt2+3')
+compare_values(-0.002775012766, variable('SAPT IND-DISP30 ENERGY'), 8, "SAPT IND-DISP30 ENERGY")  #TEST
+compare_values(0.002336026805, variable('SAPT EXCH-IND-DISP30 ENERGY'), 8, "SAPT EXCH-IND-DISP30 ENERGY")  #TEST
+compare_values(0.002318175073, variable('SAPT EXCH-IND-DISP30(S^INF) ENERGY'), 8, "SAPT EXCH-IND-DISP30(S^INF) ENERGY")  #TEST
+
+set freeze_core true
+
+energy('sapt2+3')
+compare_values(-0.002766805259, variable('SAPT IND-DISP30 ENERGY'), 8, "frozen-core SAPT IND-DISP30 ENERGY")  #TEST
+compare_values(0.002324523274, variable('SAPT EXCH-IND-DISP30 ENERGY'), 8, "frozen-core SAPT EXCH-IND-DISP30 ENERGY")  #TEST
+compare_values(0.002306571756, variable('SAPT EXCH-IND-DISP30(S^INF) ENERGY'), 8, "frozen-core SAPT EXCH-IND-DISP30(S^INF) ENERGY")  #TEST

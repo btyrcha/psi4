@@ -951,6 +951,12 @@ Bibliography
    *J. Chem. Phys.* **154**, 024103 (2021).
    https://doi.org/10.1063/5.0035050
 
+.. [Tyrcha:2026:144107]
+   "Third-order exchange-induction-dispersion energy in symmetry-adapted perturbation theory without single-exchange approximation",
+   B. Tyrcha, P. S. Żuchowski, and K. Patkowski,
+   *J. Chem. Phys.* **164**, 144107 (2026).
+   https://doi.org/10.1063/5.0323219
+
 .. [Ochsenfeld:1998:1663]
    "Linear and sublinear scaling formation of Hartree–Fock-type exchange matrices",
    C. Ochsenfeld, C. A. White, and M. Head-Gordon,
